@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estudiantes de Doctorado UCM 2025-2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ucm-green: #4A6741; --ucm-green-dark: #2E4A2E; --ucm-yellow: #C8A84B;
+      --ucm-light: #EAF0E8; --bg: #f5f5f3; --surface: #ffffff; --surface-alt: #f0f2ef;
+      --text: #1a1a1a; --text-muted: #666; --border: rgba(0,0,0,0.1); --radius: 10px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1c19; --surface: #242720; --surface-alt: #2e302b;
+        --text: #e8ebe4; --text-muted: #9aa395; --border: rgba(255,255,255,0.1); --ucm-light: #2e3a2b;
+      }
+    }
+    body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { background: var(--ucm-green-dark); color: #fff; border-radius: var(--radius); padding: 1.5rem 2rem; margin-bottom: 1.5rem; }
+    header h1 { font-size: 1.2rem; font-weight: 700; margin-bottom: 4px; }
+    header p  { font-size: 0.85rem; opacity: 0.75; }
+    .ucm-bar  { height: 4px; background: var(--ucm-yellow); border-radius: 2px; margin-top: 10px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+    .stat-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; text-align: center; }
+    .stat-card .label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; }
+    .stat-card .value.yellow { color: var(--ucm-yellow); }
+    .stat-card .value.green  { color: var(--ucm-green); }
+    .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem; }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.25rem; align-items: center; }
+    .btn-group { display: flex; gap: 6px; align-items: center; }
+    .btn-group label { font-size: 12px; color: var(--text-muted); }
+    .btn { font-size: 13px; padding: 6px 14px; border-radius: 8px; cursor: pointer; border: 0.5px solid var(--border); background: var(--surface-alt); color: var(--text); transition: all 0.15s; font-family: inherit; }
+    .btn:hover { background: var(--ucm-light); }
+    .btn.active { background: var(--ucm-green); color: #fff; border-color: var(--ucm-green); }
+    .legend { display: flex; gap: 16px; margin-bottom: 12px; font-size: 12px; color: var(--text-muted); }
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .chart-wrapper { position: relative; width: 100%; }
+    .donut-row { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; }
+    .donut-wrap { position: relative; width: 200px; height: 200px; flex-shrink: 0; }
+    .donut-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+    .donut-label .big { font-size: 1.8rem; font-weight: 700; }
+    .donut-label .small { font-size: 12px; color: var(--text-muted); }
+    .donut-info { flex: 1; min-width: 200px; }
+    .donut-info p { font-size: 14px; line-height: 1.8; color: var(--text-muted); }
+    .donut-info strong { color: var(--text); }
+    .search-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
+    .search-bar input { flex: 1; padding: 7px 12px; border: 0.5px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--text); font-size: 13px; font-family: inherit; outline: none; }
+    .search-bar input:focus { border-color: var(--ucm-green); }
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: var(--ucm-green-dark); color: #fff; padding: 10px 12px; text-align: center; font-weight: 600; position: sticky; top: 0; cursor: pointer; }
+    th.left { text-align: left; }
+    td { padding: 8px 12px; text-align: center; border-bottom: 0.5px solid var(--border); }
+    td.left { text-align: left; }
+    tr.subtotal td { background: var(--ucm-green) !important; color: #fff; font-weight: 700; }
+    tr.total-row td { background: var(--ucm-green-dark) !important; color: #fff; font-weight: 700; }
+    tr:not(.subtotal):not(.total-row):nth-child(even) td { background: var(--surface-alt); }
+    .pct-bar-wrap { display: flex; align-items: center; gap: 6px; }
+    .pct-bar { height: 6px; border-radius: 3px; background: var(--ucm-yellow); min-width: 2px; }
+    .pct-val { font-size: 12px; white-space: nowrap; }
+    footer { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 2rem; padding-top: 1rem; border-top: 0.5px solid var(--border); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Estudiantes de Doctorado de la UCM por Centro y Sexo</h1>
+    <p>Curso 2025-2026 · Avance de matrícula 01/01/2026 · Área de Análisis – Centro de Inteligencia Institucional</p>
+    <div class="ucm-bar"></div>
+  </header>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="label">Total matriculados</div><div class="value">6.266</div></div>
+    <div class="stat-card"><div class="label">Mujeres</div><div class="value yellow">3.347</div></div>
+    <div class="stat-card"><div class="label">Hombres</div><div class="value green">2.919</div></div>
+    <div class="stat-card"><div class="label">% Mujeres</div><div class="value">53,4%</div></div>
+    <div class="stat-card"><div class="label">Nº de facultades</div><div class="value">26</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Distribución global por sexo</h2>
+    <div class="donut-row">
+      <div class="donut-wrap">
+        <canvas id="donutChart" role="img" aria-label="Gráfico circular: 53% Mujeres, 47% Hombres">Mujeres 53%, Hombres 47%.</canvas>
+        <div class="donut-label"><div class="big">53%</div><div class="small">Mujeres</div></div>
+      </div>
+      <div class="donut-info">
+        <p>De los <strong>6.266</strong> estudiantes de doctorado en la UCM (curso 2025-2026), <strong>3.347 son mujeres</strong> (53,4%) y <strong>2.919 son hombres</strong> (46,6%).</p>
+        <br>
+        <p>La brecha de género es menor en doctorado que en grado (63,6% M) y máster (61,4% M), lo que refleja una tendencia hacia la paridad a niveles formativos más altos.</p>
+        <br>
+        <p>Las facultades con mayor presencia femenina son <strong>Óptica y Optometría</strong> y <strong>Trabajo Social</strong> (69,8%), seguidas de <strong>Psicología</strong> (68,9%). Las de menor presencia: <strong>Informática</strong> (20,0%), <strong>Matemáticas</strong> (28,7%) y <strong>Económicas</strong> (30,6%).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Estudiantes por facultad y sexo</h2>
+    <div class="controls">
+      <div class="btn-group">
+        <label>Vista</label>
+        <button class="btn active" id="btn-ambos"   onclick="setView('ambos')">Ambos</button>
+        <button class="btn"        id="btn-mujeres" onclick="setView('mujeres')">Mujeres</button>
+        <button class="btn"        id="btn-hombres" onclick="setView('hombres')">Hombres</button>
+      </div>
+      <div class="btn-group" style="margin-left:auto;">
+        <label>Orden</label>
+        <button class="btn active" id="btn-alfa"  onclick="setSort('alfa')">A-Z</button>
+        <button class="btn"        id="btn-total" onclick="setSort('total')">Mayor a menor</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#C8A84B;"></span>Mujeres</span>
+      <span><span class="legend-dot" style="background:#4A6741;"></span>Hombres</span>
+    </div>
+    <div class="chart-wrapper" style="height:480px;">
+      <canvas id="barChart" role="img" aria-label="Barras horizontales de doctorado UCM por facultad y sexo">
+        Medicina 972 (630 M), Filología 595 (364 M), Físicas 323 (116 M)...
+      </canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ranking de facultades por % de mujeres</h2>
+    <div class="chart-wrapper" style="height:520px;">
+      <canvas id="pctChart" role="img" aria-label="Ranking de facultades por porcentaje de mujeres en doctorado">
+        Porcentaje de mujeres por facultad, ordenado de mayor a menor.
+      </canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Tabla de datos completa</h2>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Buscar centro..." oninput="filterTable()" />
+    </div>
+    <div class="table-wrapper">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th class="left" onclick="sortTable(0)">Centro ↕</th>
+            <th onclick="sortTable(1)">Total ↕</th>
+            <th>Mujeres</th>
+            <th>Hombres</th>
+            <th>% Mujeres</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    Fuente: Universidad Complutense de Madrid · Área de Análisis · Centro de Inteligencia Institucional · Avance de matrícula 01/01/2026
+  </footer>
+</div>
+
+<script>
+const facultades = [
+  { nombre: "Bellas Artes",                         m: 200, h: 101, pct: 66.4 },
+  { nombre: "Biológicas",                           m: 114, h: 86,  pct: 57.0 },
+  { nombre: "CC. de la Información",                m: 185, h: 153, pct: 54.7 },
+  { nombre: "Comercio y Turismo",                   m: 33,  h: 17,  pct: 66.0 },
+  { nombre: "Derecho",                              m: 107, h: 203, pct: 34.5 },
+  { nombre: "Documentación",                        m: 49,  h: 28,  pct: 63.6 },
+  { nombre: "Económicas y Empresariales",           m: 48,  h: 109, pct: 30.6 },
+  { nombre: "Educación-C.F. Profesorado",           m: 110, h: 58,  pct: 65.5 },
+  { nombre: "Enfermería/Fisioterapia/Podología",    m: 54,  h: 29,  pct: 65.1 },
+  { nombre: "Estudios Estadísticos",                m: 20,  h: 38,  pct: 34.5 },
+  { nombre: "Farmacia",                             m: 178, h: 109, pct: 62.0 },
+  { nombre: "Filología",                            m: 364, h: 231, pct: 61.2 },
+  { nombre: "Filosofía",                            m: 88,  h: 138, pct: 38.9 },
+  { nombre: "Físicas",                              m: 116, h: 207, pct: 35.9 },
+  { nombre: "Geografía e Historia",                 m: 206, h: 259, pct: 44.3 },
+  { nombre: "Geológicas",                           m: 35,  h: 46,  pct: 43.2 },
+  { nombre: "Informática",                          m: 20,  h: 80,  pct: 20.0 },
+  { nombre: "Matemáticas",                          m: 27,  h: 67,  pct: 28.7 },
+  { nombre: "Medicina",                             m: 630, h: 342, pct: 64.8 },
+  { nombre: "Odontología",                          m: 83,  h: 42,  pct: 66.4 },
+  { nombre: "Óptica y Optometría",                  m: 44,  h: 19,  pct: 69.8 },
+  { nombre: "Políticas y Sociología",               m: 230, h: 238, pct: 49.1 },
+  { nombre: "Psicología",                           m: 131, h: 59,  pct: 68.9 },
+  { nombre: "Químicas",                             m: 120, h: 157, pct: 43.3 },
+  { nombre: "Trabajo Social",                       m: 37,  h: 16,  pct: 69.8 },
+  { nombre: "Veterinaria",                          m: 113, h: 76,  pct: 59.8 },
+];
+
+const otros = [{ nombre: "Inst. Universitario de Ciencias Ambientales", m: 5, h: 11, pct: 31.3 }];
+
+// Donut
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Mujeres', 'Hombres'],
+    datasets: [{ data: [3347, 2919], backgroundColor: ['#C8A84B','#4A6741'], borderWidth: 0, hoverOffset: 8 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.raw.toLocaleString('es-ES')} (${((ctx.raw/6266)*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+// Bar chart
+let currentView = 'ambos', currentSort = 'alfa';
+
+function getSortedFac() {
+  const arr = [...facultades];
+  if (currentSort === 'total') arr.sort((a,b) => (b.m+b.h)-(a.m+a.h));
+  else arr.sort((a,b) => a.nombre.localeCompare(b.nombre,'es'));
+  return arr;
+}
+
+function buildDS(arr) {
+  const ds = [];
+  if (currentView !== 'hombres') ds.push({ label:'Mujeres', data: arr.map(d=>d.m), backgroundColor:'#C8A84B', borderRadius:3, borderSkipped:false });
+  if (currentView !== 'mujeres') ds.push({ label:'Hombres', data: arr.map(d=>d.h), backgroundColor:'#4A6741', borderRadius:3, borderSkipped:false });
+  return ds;
+}
+
+let sf = getSortedFac();
+const barChart = new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: { labels: sf.map(d=>d.nombre), datasets: buildDS(sf) },
+  options: {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: { legend:{display:false}, tooltip:{ callbacks:{ label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString('es-ES')}` } } },
+    scales: {
+      x: { grid:{color:'rgba(128,128,128,0.12)'}, ticks:{color:'#888',font:{size:11}} },
+      y: { grid:{display:false}, ticks:{color:'#888',font:{size:11}} }
+    },
+    animation: { duration:350, easing:'easeInOutQuart' }
+  }
+});
+
+function setView(v) {
+  currentView = v; sf = getSortedFac();
+  barChart.data.labels = sf.map(d=>d.nombre);
+  barChart.data.datasets = buildDS(sf); barChart.update();
+  ['ambos','mujeres','hombres'].forEach(id => { document.getElementById('btn-'+id).className = 'btn'+(id===v?' active':''); });
+}
+function setSort(s) {
+  currentSort = s; sf = getSortedFac();
+  barChart.data.labels = sf.map(d=>d.nombre);
+  barChart.data.datasets = buildDS(sf); barChart.update();
+  ['alfa','total'].forEach(id => { document.getElementById('btn-'+id).className = 'btn'+(id===s?' active':''); });
+}
+
+// Pct chart
+const pctSorted = [...facultades].sort((a,b) => b.pct - a.pct);
+new Chart(document.getElementById('pctChart'), {
+  type: 'bar',
+  data: {
+    labels: pctSorted.map(d=>d.nombre),
+    datasets: [{
+      label:'% Mujeres', data: pctSorted.map(d=>d.pct),
+      backgroundColor: pctSorted.map(d => d.pct >= 53.4 ? '#C8A84B' : '#4A6741'),
+      borderRadius:3, borderSkipped:false
+    }]
+  },
+  options: {
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx=>`% Mujeres: ${ctx.raw}%` } } },
+    scales:{
+      x:{ min:0, max:100, grid:{color:'rgba(128,128,128,0.12)'}, ticks:{color:'#888',font:{size:11}, callback:v=>v+'%'} },
+      y:{ grid:{display:false}, ticks:{color:'#888',font:{size:11}} }
+    },
+    animation:{duration:350}
+  }
+});
+
+// Table
+const allRows = [
+  { centro:"FACULTADES", total:6250, m:3342, pct:53.5, tipo:"subtotal" },
+  ...facultades.map(d => ({ centro:d.nombre, total:d.m+d.h, m:d.m, pct:d.pct, tipo:"fac" })),
+  { centro:"OTROS CENTROS", total:16, m:5, pct:31.3, tipo:"subtotal" },
+  ...otros.map(d => ({ centro:d.nombre, total:d.m+d.h, m:d.m, pct:d.pct, tipo:"otros" })),
+];
+
+function renderTable(rows) {
+  document.getElementById('tableBody').innerHTML = rows.map(r => {
+    const h = r.total - r.m;
+    const cls = r.tipo==='subtotal' ? ' class="subtotal"' : '';
+    const pctCell = r.tipo==='subtotal'
+      ? `${r.pct.toFixed(1)}%`
+      : `<div class="pct-bar-wrap"><div class="pct-bar" style="width:${Math.round(r.pct)}px;"></div><span class="pct-val">${r.pct.toFixed(1)}%</span></div>`;
+    return `<tr${cls}><td class="left">${r.centro}</td><td>${r.total.toLocaleString('es-ES')}</td><td>${r.m.toLocaleString('es-ES')}</td><td>${h.toLocaleString('es-ES')}</td><td>${pctCell}</td></tr>`;
+  }).join('') +
+  `<tr class="total-row"><td class="left">TOTAL</td><td>6.266</td><td>3.347</td><td>2.919</td><td>53,4%</td></tr>`;
+}
+renderTable(allRows);
+
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  renderTable(allRows.filter(r => r.centro.toLowerCase().includes(q)));
+}
+
+let sortDir = {};
+function sortTable(col) {
+  sortDir[col] = !sortDir[col];
+  const sorted = [...allRows].sort((a,b) => {
+    const va = col===0 ? a.centro : a.total;
+    const vb = col===0 ? b.centro : b.total;
+    if (typeof va==='string') return sortDir[col] ? va.localeCompare(vb,'es') : vb.localeCompare(va,'es');
+    return sortDir[col] ? va-vb : vb-va;
+  });
+  renderTable(sorted);
+}
+</script>
+</body>
+</html>
